@@ -684,6 +684,58 @@
     .task-audio { display: none; }
     .task-audio.show { display: block; }
     .task-audio audio { width: 100%; height: 32px; border-radius: 6px; }
+
+    /* ── Several ASR servers ──────────────────────────────────────────────── */
+    .status-bar-row #statusText { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .status-actions { flex-shrink: 0; }
+    .asr-pill {
+      display: inline-flex; align-items: center; gap: 4px; max-width: 140px; padding: 2px 6px 2px 7px;
+      border: 1.5px solid #e5e7eb; border-radius: 999px; background: #fff; color: #6b7280;
+      font: inherit; font-size: 11px; font-weight: 600; cursor: pointer;
+      transition: color var(--d-quick) var(--e-standard), border-color var(--d-quick) var(--e-standard),
+                  background var(--d-quick) var(--e-standard), transform var(--d-quick) var(--e-standard);
+    }
+    .asr-pill:hover { transform: translateY(-1px); border-color: #c4b5fd; color: #6d28d9; }
+    .asr-pill[aria-expanded="true"] { border-color: #c4b5fd; color: #6d28d9; background: #f5f3ff; }
+    .asr-pill.off { color: #b45309; border-color: #fde68a; background: #fffbeb; }
+    .asr-pill .hb-icon { width: 13px; height: 13px; display: block; flex-shrink: 0; }
+    .asr-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .asr-caret { width: 10px; height: 10px; flex-shrink: 0; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
+    .asr-menu {
+      position: fixed; right: 10px; z-index: 100; width: min(330px, calc(100vw - 20px)); max-height: 60vh; overflow-y: auto;
+      background: #fff; border: 1px solid #ddd6fe; border-radius: 10px; box-shadow: 0 10px 28px rgba(76, 29, 149, 0.18); padding-bottom: 4px;
+    }
+    .asr-menu[hidden] { display: none; }
+    .asr-menu-hint { padding: 7px 12px 6px; font-size: 11px; color: #6b7280; border-bottom: 1px solid #f3f4f6; margin-bottom: 2px; }
+    .asr-item { display: flex; align-items: flex-start; gap: 8px; width: 100%; padding: 7px 12px; border: none; background: none; text-align: left; font: inherit; font-size: 12px; cursor: pointer; }
+    .asr-item:hover { background: #f5f3ff; }
+    .asr-check { flex: 0 0 15px; height: 15px; margin-top: 1px; border: 1.5px solid #cbd5e1; border-radius: 4px; background: #fff; display: flex; align-items: center; justify-content: center; }
+    .asr-item.on .asr-check { background: #6d28d9; border-color: #6d28d9; }
+    .asr-item.on .asr-check::after { content: "✓"; color: #fff; font-size: 10px; font-weight: 700; line-height: 1; }
+    .asr-dot { flex: 0 0 7px; height: 7px; margin-top: 5px; border-radius: 50%; background: #cbd5e1; }
+    .asr-dot.ok { background: #10b981; }
+    .asr-dot.error { background: #ef4444; }
+    .asr-dot.loading { background: #f59e0b; }
+    .asr-body { min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+    .asr-title { font-weight: 700; color: #1f2937; overflow-wrap: anywhere; }
+    .asr-sub { font-size: 11px; color: #6b7280; overflow-wrap: anywhere; }
+    .asr-dot.error + .asr-body .asr-sub { color: #b45309; }
+
+    .asr-row { display: flex; gap: 6px; align-items: center; padding: 4px 12px; }
+    .asr-row input[type="text"] { min-width: 0; }
+    .asr-row .asr-name { flex: 0 0 32%; }
+    .asr-row .asr-url { flex: 1; }
+    .asr-remove, .asr-add {
+      border: 1.5px solid #e5e7eb; background: #fff; color: #6b7280; border-radius: 8px; padding: 4px 9px;
+      font: inherit; font-size: 11px; font-weight: 600; cursor: pointer; flex-shrink: 0;
+    }
+    .asr-remove:hover { color: #b91c1c; border-color: #fca5a5; background: #fef2f2; }
+    .asr-add { width: 100%; border-style: dashed; }
+    .asr-add:hover { color: #6d28d9; border-color: #c4b5fd; background: #f5f3ff; }
+    .task-asr-tag {
+      font-size: 10px; background: #e0f2fe; color: #0369a1; border-radius: 6px; padding: 1px 6px; font-weight: 600;
+      flex-shrink: 0; max-width: 84px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+    }
   </style>
 </head>
 <body>
@@ -736,6 +788,11 @@
     <div class="status-dot offline" id="statusDot"></div>
     <span id="statusText" data-i18n="status-checking">Checking backend…</span>
     <div class="status-actions">
+    <button class="asr-pill" id="asrBtn" type="button" aria-haspopup="menu" aria-expanded="false" data-i18n-title="asr-tip" title="ASR">
+      <svg class="hb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      <span class="asr-label" id="asrLabel"></span>
+      <svg class="asr-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
     <button class="start-btn" id="startBackendBtn" style="display:none"><svg class="hb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" stroke-width="2.4"><path d="M3 12a9 9 0 1 0 2.6-6.4"/><path d="M3 4v5h5"/></svg><span data-i18n="retry-backend">Retry</span></button>
     <button class="status-gear" id="serverGearBtn" data-i18n-title="server-settings" title="Server settings" aria-expanded="false">
       <svg class="hb-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -744,16 +801,16 @@
   </div>
   <div class="server-pop" id="serverPop">
     <div>
-      <div class="lang-row">
-        <label data-i18n="label-server">Server</label>
-        <input type="text" id="serverUrlInput" spellcheck="false" placeholder="http://<server-ip>:17494">
-      </div>
+      <div id="asrRows"></div>
+      <div class="lang-row"><button type="button" class="asr-add" id="addAsrBtn" data-i18n="asr-add">＋ 新增 ASR 伺服器</button></div>
     </div>
   </div>
   <div class="status-progress">
     <div class="status-progress-bar"></div>
   </div>
 </div>
+
+<div class="asr-menu" id="asrMenu" role="menu" hidden></div>
 
 <!-- Tab bar -->
 <div class="tab-bar">

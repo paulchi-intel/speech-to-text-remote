@@ -10,6 +10,7 @@ Sister project of [voice-clone-remote](https://github.com/paulchi-intel/voice-cl
 - 🎧 **Any audio file** — drop or pick wav, mp3, m4a, aac, ogg, opus, webm, flac (up to 200 MB)
 - 🌐 **Language** — auto-detect, or pick one of 14 languages (Chinese, English, Cantonese, Japanese, Korean, …) for better accuracy
 - 繁 / 简 **Chinese script follows the UI** — with the UI in 繁體中文 the transcript is Traditional (Taiwan wording); in 简体中文 it is Simplified
+- 🔀 **Several ASR servers** — add more than one (for example the PyTorch server and an OpenVINO Model Server behind the adapter), tick one or several in the status bar; with several ticked, the same file runs once on each so you can compare the results and the time
 - 📋 **Task queue** — enqueue several files; they run one at a time
 - ⏹ / ↺ **Stop / Retry** — abort or retry any task
 - ↕ **Drag-to-reorder** — grab the handle on the left of a waiting task
@@ -78,7 +79,7 @@ git clone https://github.com/paulchi-intel/speech-to-text-remote.git
 2. Enable **Developer mode** (toggle, top-right)
 3. Click **Load unpacked** → select this folder
 4. Click the **Speech-to-Text Remote** icon to open the side panel
-5. On first run the **Server** field opens automatically — enter `http://<SERVER_IP>:17495` and press Enter. Chrome asks permission for that one address; the address is stored only in your browser (`chrome.storage`), not in this repository
+5. On first run the ⚙ panel opens — enter a name (optional) and the address of an ASR server, e.g. `http://<SERVER_IP>:17495`, and press Enter. Chrome asks permission for that address; names and addresses are stored only in your browser (`chrome.storage`), not in this repository
 6. Wait for "ready", then follow the numbered steps: choose an audio file → choose language → **Transcribe**
 
 ---
@@ -113,7 +114,8 @@ Chrome does not let unpacked extensions update themselves, so to apply the updat
 
 | Symptom | Fix |
 |---|---|
-| "Set the server address first" | Open the ⚙ next to the status and enter the server address |
+| "Set the server address first" | Open the ⚙ next to the status and add an ASR server |
+| One server is red in the ASR list | It did not answer or is still loading its model; the others keep working, and a file queued for a server that is down is skipped (you are told which) |
 | "Server unreachable" | Check `docker ps` on the server shows `speech-to-text-asr` running, and `curl --noproxy '*' http://<SERVER_IP>:17495/health` answers |
 | Works with curl on the server but not from Chrome | Your PC's proxy may be intercepting the server address; add it to the proxy bypass list, or use an SSH tunnel (`ssh -L 17495:localhost:17495 <user>@<SERVER_IP>`) and set Server to `http://localhost:17495` |
 | Stuck on "loading the model" | First run downloads ~5 GB — watch `docker logs -f speech-to-text-asr` |
@@ -125,3 +127,17 @@ Chrome does not let unpacked extensions update themselves, so to apply the updat
 ## License
 
 MIT — see [LICENSE](LICENSE)
+
+
+---
+
+## Several ASR servers
+
+Every server must speak the API of this project (`GET /health`, `POST /transcribe`, `POST /convert`). That includes the PyTorch server in [`server/`](server/) and any adapter that exposes the same API in front of another engine (for example OpenVINO Model Server).
+
+- **⚙** (next to the status) lists the servers: a name (optional) and the address; editing a field applies it at once, **✕** removes a server, **＋** adds one.
+- The **ASR button** in the status bar shows the ticked servers. Its menu lists every server with a green / amber / red dot, the model and the device it reports, and a checkbox. At least one server stays ticked.
+- **Transcribe** queues one task per ticked server that is reachable. Each task card shows the server's name next to the language tag and keeps its own elapsed time, so two servers can be compared on the same file. Tasks still run one at a time.
+- **Retry** goes back to the task's own server. If that server was removed, the task runs on a server that is up.
+- Switching the UI between 繁體中文 and 简体中文 re-renders finished Chinese transcripts through any server that is up (it is a text conversion only).
+- A single server saved by an older version becomes the first one automatically.

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Speech-to-Text Remote",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Speech-to-text powered by Qwen3-ASR 1.7B running on a remote GPU server. Drop an audio file and get the transcript.",
   "permissions": [
     "storage",

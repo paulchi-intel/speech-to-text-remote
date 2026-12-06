@@ -32,7 +32,7 @@ const ICONS = {
 const TRANSLATIONS = {
   en: {
     'status-checking':       'Checking backend…',
-    'status-ready':          'B70 ready — Qwen3-ASR 1.7B',
+    'status-ready':          'B70 ready — {model}',
     'status-loading-model':  'B70 is loading the model (first run downloads ~5 GB)…',
     'status-offline':        'B70 server unreachable',
     'status-generating':     'Transcribing…',
@@ -50,6 +50,19 @@ const TRANSLATIONS = {
     'list-sep':              ', ',
     'step3-ready':           'All set — press “Transcribe”.',
     'server-settings':       'Server settings',
+    'status-ready-multi': '{n} ASR servers ready',
+    'status-partial': '{ok} of {n} ASR servers ready',
+    'asr-tip': 'Choose the ASR server(s). Tick several to run the same file on each of them and compare.',
+    'asr-none': 'Pick an ASR',
+    'asr-multi': '{n} ASRs',
+    'asr-name-placeholder': 'Name, e.g. PyTorch',
+    'asr-address-placeholder': 'http://<server-ip>:17495',
+    'asr-add': '+ Add ASR server',
+    'asr-remove': 'Remove',
+    'asr-loading': 'Loading the model…',
+    'asr-offline': 'Cannot connect',
+    'asr-menu-hint': 'Tick one, or several to compare: every file runs once on each ticked server.',
+    'err-some-offline': '{names} could not be reached and was skipped.',
     'status-no-server':      'Set the server address in ⚙ first',
     'update-available':      'New version available: Speech-to-Text Remote v{version}',
     'update-download':       'Download',
@@ -86,7 +99,7 @@ const TRANSLATIONS = {
   },
   'zh-TW': {
     'status-checking':       '正在檢查後端…',
-    'status-ready':          'B70 就緒 — Qwen3-ASR 1.7B',
+    'status-ready':          'B70 就緒 — {model}',
     'status-loading-model':  'B70 正在載入模型（首次執行需下載約 5 GB）…',
     'status-offline':        '無法連線到 B70 伺服器',
     'status-generating':     '轉錄中…',
@@ -104,6 +117,19 @@ const TRANSLATIONS = {
     'list-sep':              '、',
     'step3-ready':           '一切就緒，按下「開始轉錄」即可。',
     'server-settings':       '伺服器設定',
+    'status-ready-multi': '{n} 個 ASR 就緒',
+    'status-partial': '{n} 個 ASR 中有 {ok} 個就緒',
+    'asr-tip': '選擇要用的 ASR（可複選：同一個檔案會在每個選取的 ASR 各跑一次，方便比較）',
+    'asr-none': '選擇 ASR',
+    'asr-multi': '{n} 個 ASR',
+    'asr-name-placeholder': '名稱，例如 PyTorch',
+    'asr-address-placeholder': 'http://<伺服器 IP>:17495',
+    'asr-add': '＋ 新增 ASR 伺服器',
+    'asr-remove': '移除',
+    'asr-loading': '正在載入模型…',
+    'asr-offline': '無法連線',
+    'asr-menu-hint': '勾一個，或勾多個來比較：每個檔案會在每個勾選的伺服器各跑一次。',
+    'err-some-offline': '{names} 連不上，已略過。',
     'status-no-server':      '請先點 ⚙ 設定伺服器位址',
     'update-available':      '發現新版本：Speech-to-Text Remote v{version}',
     'update-download':       '下載更新',
@@ -140,7 +166,7 @@ const TRANSLATIONS = {
   },
   'zh-CN': {
     'status-checking':       '正在检查后端…',
-    'status-ready':          'B70 就绪 — Qwen3-ASR 1.7B',
+    'status-ready':          'B70 就绪 — {model}',
     'status-loading-model':  'B70 正在加载模型（首次运行需下载约 5 GB）…',
     'status-offline':        '无法连接到 B70 服务器',
     'status-generating':     '转录中…',
@@ -158,6 +184,19 @@ const TRANSLATIONS = {
     'list-sep':              '、',
     'step3-ready':           '一切就绪，点击「开始转录」即可。',
     'server-settings':       '服务器设置',
+    'status-ready-multi': '{n} 个 ASR 就绪',
+    'status-partial': '{n} 个 ASR 中有 {ok} 个就绪',
+    'asr-tip': '选择要用的 ASR（可多选：同一个文件会在每个选中的 ASR 各跑一次，方便比较）',
+    'asr-none': '选择 ASR',
+    'asr-multi': '{n} 个 ASR',
+    'asr-name-placeholder': '名称，例如 PyTorch',
+    'asr-address-placeholder': 'http://<服务器 IP>:17495',
+    'asr-add': '＋ 新增 ASR 服务器',
+    'asr-remove': '移除',
+    'asr-loading': '正在加载模型…',
+    'asr-offline': '无法连接',
+    'asr-menu-hint': '勾一个，或勾多个来比较：每个文件会在每个勾选的服务器各跑一次。',
+    'err-some-offline': '{names} 连不上，已略过。',
     'status-no-server':      '请先点 ⚙ 设置服务器地址',
     'update-available':      '发现新版本：Speech-to-Text Remote v{version}',
     'update-download':       '下载更新',
@@ -197,9 +236,10 @@ const TRANSLATIONS = {
 // ── State ────────────────────────────────────────────────────────────────────
 let currentLang   = 'en';
 let panelMode     = 'sidepanel';  // 'sidepanel' | 'popup'
-let backendOnline = false;
-let modelLoading  = false;  // server reachable but model still loading
-let backendUrl    = DEFAULT_BACKEND_URL;
+// ASR servers. They all speak the same API (/health, /transcribe, /convert); "Transcribe" runs on every ticked one.
+let asrs           = [];   // { id, name, url, online, loading, model, device, error }
+let selectedAsrIds = [];
+let nextAsrId      = 1;
 let audioFileData = null;   // { name, base64, mime, durationSec }
 let pollTimer     = null;
 
@@ -215,7 +255,11 @@ const statusBar        = document.getElementById('statusBar');
 const statusDot        = document.getElementById('statusDot');
 const statusText       = document.getElementById('statusText');
 const startBackendBtn  = document.getElementById('startBackendBtn');
-const serverUrlInput   = document.getElementById('serverUrlInput');
+const asrRowsEl        = document.getElementById('asrRows');
+const addAsrBtn        = document.getElementById('addAsrBtn');
+const asrBtn           = document.getElementById('asrBtn');
+const asrLabelEl       = document.getElementById('asrLabel');
+const asrMenu          = document.getElementById('asrMenu');
 const serverGearBtn    = document.getElementById('serverGearBtn');
 const serverPop        = document.getElementById('serverPop');
 const step1Card        = document.getElementById('step1');
@@ -245,8 +289,10 @@ const queueEmpty       = document.getElementById('queueEmpty');
 const panelModeBtn     = document.getElementById('panelModeBtn');
 
 // ── i18n helpers ─────────────────────────────────────────────────────────────
-function t(key) {
-  return (TRANSLATIONS[currentLang] || TRANSLATIONS.en)[key] || key;
+function t(key, vars) {
+  let s = (TRANSLATIONS[currentLang] || TRANSLATIONS.en)[key] || key;
+  if (vars) for (const [k, v] of Object.entries(vars)) s = s.replaceAll(`{${k}}`, v);
+  return s;
 }
 function applyTranslations() {
   document.querySelectorAll('[data-i18n]').forEach((el) => {
@@ -267,6 +313,9 @@ langSelect.addEventListener('change', () => {
   refreshStatusUI();
   updatePanelModeBtn();
   updateSteps();
+  renderAsrPill();
+  renderAsrRows();
+  if (!asrMenu.hidden) renderAsrMenu();
   reconvertTranscripts();
   saveState();
 });
@@ -323,8 +372,34 @@ function setStatus(state, customText) {
     statusDot.classList.add('loading');
     statusText.textContent = t('status-checking');
   }
+  statusText.title = statusText.textContent;   // the line is cut with an ellipsis when the panel is narrow
 }
-function refreshStatusUI() { setStatus(backendOnline ? 'ready' : modelLoading ? 'loading' : !backendUrl ? 'nourl' : 'offline'); }
+
+// ── ASR servers: helpers ──────────────────────────────────────────────────────
+function makeAsr(fields = {}) {
+  return { id: nextAsrId++, name: '', url: '', online: false, loading: false, model: '', device: '', error: '', ...fields };
+}
+function hostOf(url) { try { return new URL(url).host; } catch (_) { return url; } }
+const asrLabel   = (a) => a.name || hostOf(a.url);
+const asrById    = (id) => asrs.find((a) => a.id === id) || null;
+const selectedAsrs = () => asrs.filter((a) => selectedAsrIds.includes(a.id));
+const readyAsrs  = (list = selectedAsrs()) => list.filter((a) => a.online);
+const anyReady   = () => readyAsrs().length > 0;
+function normalizeSelection() {
+  selectedAsrIds = selectedAsrIds.filter((id) => asrs.some((a) => a.id === id));
+  if (!selectedAsrIds.length && asrs.length) selectedAsrIds = [asrs[0].id];
+}
+
+function refreshStatusUI() {
+  const sel = selectedAsrs();
+  const ready = readyAsrs(sel);
+  if (!asrs.length) setStatus('nourl');
+  else if (ready.length && ready.length === sel.length) {
+    setStatus('ready', sel.length === 1 ? t('status-ready', { model: sel[0].model || asrLabel(sel[0]) }) : t('status-ready-multi', { n: sel.length }));
+  } else if (ready.length) setStatus('ready', t('status-partial', { ok: ready.length, n: sel.length }));
+  else if (sel.some((a) => a.loading)) setStatus('loading');
+  else setStatus('offline');
+}
 
 // ── Message box ───────────────────────────────────────────────────────────────
 function showMsg(text, type = 'error') {
@@ -366,7 +441,7 @@ function updateSteps() {
 
   const missing = [];
   if (!audioFileData)      missing.push(t('missing-audio'));
-  if (!backendOnline)      missing.push(t(modelLoading ? 'missing-loading' : 'missing-server'));
+  if (!anyReady())         missing.push(t(selectedAsrs().some((a) => a.loading) ? 'missing-loading' : 'missing-server'));
   stepMissing.classList.toggle('ready', missing.length === 0);
   stepMissingText.textContent = missing.length === 0
     ? t('step3-ready')
@@ -375,32 +450,34 @@ function updateSteps() {
 
 function updateGenerateBtn() {
   updateSteps();
-  generateBtn.disabled = !(backendOnline && audioFileData !== null);
+  generateBtn.disabled = !(anyReady() && audioFileData !== null);
 }
 
 // ── Backend health check ──────────────────────────────────────────────────────
-async function checkBackend() {
-  if (!backendUrl) {
-    backendOnline = false;
-    modelLoading  = false;
-    refreshStatusUI();
-    updateGenerateBtn();
-    return false;
-  }
+async function checkAsr(a) {
   try {
     const ctrl = new AbortController();
-    setTimeout(() => ctrl.abort(), 3000);
-    const res = await fetch(`${backendUrl}/health`, { signal: ctrl.signal });
+    const timer = setTimeout(() => ctrl.abort(), 3000);
+    const res = await fetch(`${a.url}/health`, { signal: ctrl.signal });
+    clearTimeout(timer);
     const data = res.ok ? await res.json().catch(() => ({})) : {};
-    backendOnline = data.status === 'ok' && data.model_loaded === true;
-    modelLoading  = data.status === 'ok' && !data.model_loaded && !data.model_error;
-  } catch {
-    backendOnline = false;
-    modelLoading  = false;
+    a.online  = data.status === 'ok' && data.model_loaded === true;
+    a.loading = data.status === 'ok' && !data.model_loaded && !data.model_error;
+    a.model   = data.model || '';
+    a.device  = data.device || '';
+    a.error   = res.ok ? (data.model_error || '') : `HTTP ${res.status}`;
+  } catch (_) {
+    a.online = false; a.loading = false; a.model = ''; a.device = ''; a.error = '';
   }
+}
+// One server being down never hides the others.
+async function checkBackend() {
+  await Promise.all(asrs.map(checkAsr));
   refreshStatusUI();
+  renderAsrPill();
+  if (!asrMenu.hidden) renderAsrMenu();
   updateGenerateBtn();
-  return backendOnline;
+  return anyReady();
 }
 function startPolling() {
   if (pollTimer) clearInterval(pollTimer);
@@ -504,14 +581,117 @@ async function ensureServerPermission(url) {
     if (!(await chrome.permissions.contains({ origins }))) await chrome.permissions.request({ origins });
   } catch (_) { /* fall back to the server's CORS headers */ }
 }
-serverUrlInput.addEventListener('change', async () => {
-  backendUrl = normalizeUrl(serverUrlInput.value);
-  serverUrlInput.value = backendUrl;
-  chrome.storage.local.set({ backendUrl });
-  setStatus('checking');
-  if (backendUrl) await ensureServerPermission(backendUrl);
-  checkBackend();
+function removeAsr(a) {
+  asrs = asrs.filter((x) => x.id !== a.id);
+  normalizeSelection();
+  saveState();
+  renderAsrRows();
+  renderAsrPill();
+  refreshStatusUI();
+  updateGenerateBtn();
+}
+
+// One row per server in the settings popover; changes apply as soon as a field is edited.
+function renderAsrRows() {
+  asrRowsEl.innerHTML = '';
+  const addRow = (asr) => {
+    let cur = asr;   // null for a blank row; becomes a server once it has an address
+    const row = document.createElement('div');
+    row.className = 'asr-row';
+    row.innerHTML = '<input type="text" class="asr-name" spellcheck="false" autocomplete="off">' +
+      '<input type="text" class="asr-url" spellcheck="false" autocomplete="off">' +
+      '<button type="button" class="asr-remove">✕</button>';
+    const nameIn = row.querySelector('.asr-name');
+    const urlIn  = row.querySelector('.asr-url');
+    nameIn.value = cur?.name || '';  nameIn.placeholder = t('asr-name-placeholder');
+    urlIn.value  = cur?.url || '';   urlIn.placeholder  = t('asr-address-placeholder');
+    row.querySelector('.asr-remove').title = t('asr-remove');
+    const commit = async () => {
+      const url = normalizeUrl(urlIn.value);
+      const name = nameIn.value.trim();
+      if (cur) {
+        if (!url) { removeAsr(cur); return; }
+        const moved = url !== cur.url;
+        cur.name = name; cur.url = url;
+        urlIn.value = url;
+        if (moved) { Object.assign(cur, { online: false, loading: false, model: '', device: '', error: '' }); await ensureServerPermission(url); }
+      } else {
+        if (!url) return;   // still blank
+        cur = makeAsr({ name, url });
+        asrs.push(cur);
+        if (!selectedAsrIds.length) selectedAsrIds = [cur.id];
+        urlIn.value = url;
+        await ensureServerPermission(url);
+      }
+      saveState();
+      renderAsrPill();
+      await checkBackend();
+    };
+    nameIn.addEventListener('change', commit);
+    urlIn.addEventListener('change', commit);
+    row.querySelector('.asr-remove').addEventListener('click', () => { if (cur) removeAsr(cur); else row.remove(); });
+    asrRowsEl.appendChild(row);
+    return row;
+  };
+  asrs.forEach(addRow);
+  if (!asrs.length) addRow(null);
+  addAsrBtn.onclick = () => addRow(null).querySelector('.asr-url').focus();
+}
+
+// ── ASR picker in the status bar: tick one server, or several to compare ─────
+function renderAsrPill() {
+  const sel = selectedAsrs();
+  asrLabelEl.textContent = !sel.length ? t('asr-none') : sel.length === 1 ? asrLabel(sel[0]) : t('asr-multi', { n: sel.length });
+  asrBtn.title = t('asr-tip');
+  asrBtn.classList.toggle('off', sel.length > 0 && !anyReady());
+}
+function renderAsrMenu() {
+  asrMenu.innerHTML = '';
+  const hint = document.createElement('div');
+  hint.className = 'asr-menu-hint';
+  hint.textContent = t('asr-menu-hint');
+  asrMenu.appendChild(hint);
+  for (const a of asrs) {
+    const on = selectedAsrIds.includes(a.id);
+    const item = document.createElement('button');
+    item.type = 'button';
+    item.className = `asr-item${on ? ' on' : ''}`;
+    item.setAttribute('role', 'menuitemcheckbox');
+    item.setAttribute('aria-checked', String(on));
+    const sub = a.online ? [a.model, a.device].filter(Boolean).join(' · ') : a.loading ? t('asr-loading') : (a.error || t('asr-offline'));
+    item.innerHTML = `<span class="asr-check"></span><span class="asr-dot ${a.online ? 'ok' : a.loading ? 'loading' : 'error'}"></span>` +
+      `<span class="asr-body"><span class="asr-title"></span><span class="asr-sub"></span></span>`;
+    item.querySelector('.asr-title').textContent = asrLabel(a);
+    item.querySelector('.asr-sub').textContent = sub;
+    item.addEventListener('click', () => toggleAsr(a));
+    asrMenu.appendChild(item);
+  }
+}
+function toggleAsr(a) {
+  const on = selectedAsrIds.includes(a.id);
+  if (on && selectedAsrIds.length === 1) return;   // at least one server stays ticked
+  selectedAsrIds = on ? selectedAsrIds.filter((id) => id !== a.id) : [...selectedAsrIds, a.id];
+  saveState();
+  renderAsrPill();
+  renderAsrMenu();
+  refreshStatusUI();
+  updateGenerateBtn();
+}
+function closeAsrMenu() { asrMenu.hidden = true; asrBtn.setAttribute('aria-expanded', 'false'); }
+function openAsrMenu() {
+  asrMenu.style.top = `${statusBar.getBoundingClientRect().bottom + 4}px`;
+  asrMenu.hidden = false;
+  asrBtn.setAttribute('aria-expanded', 'true');
+  renderAsrMenu();
+  checkBackend();   // show who answers right now
+}
+asrBtn.addEventListener('click', () => { if (asrMenu.hidden) openAsrMenu(); else closeAsrMenu(); });
+// composedPath() is taken when the click happens: ticking an item re-renders the menu, so e.target is already detached by now
+document.addEventListener('click', (e) => {
+  const path = e.composedPath();
+  if (!asrMenu.hidden && !path.includes(asrMenu) && !path.includes(asrBtn)) closeAsrMenu();
 });
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !asrMenu.hidden) closeAsrMenu(); });
 
 startBackendBtn.addEventListener('click', () => { setStatus('checking'); checkBackend(); });
 
@@ -523,7 +703,7 @@ serverGearBtn.addEventListener('click', () => {
   const open = serverPop.classList.toggle('open');
   serverGearBtn.classList.toggle('open', open);
   serverGearBtn.setAttribute('aria-expanded', String(open));
-  if (open) setTimeout(() => serverUrlInput.focus(), 120);
+  if (open) setTimeout(() => [...asrRowsEl.querySelectorAll('.asr-url')].find((i) => !i.value)?.focus(), 120);
 });
 
 // ── File drop zone ────────────────────────────────────────────────────────────
@@ -614,9 +794,10 @@ async function reconvertTranscripts() {
   const script  = scriptForUi();
   const targets = taskQueue.filter((tk) =>
     tk.status === 'done' && tk.rawText && CHINESE_LANGS.has(tk.detectedLanguage) && (tk.textScript || '') !== script);
-  if (!targets.length || !backendUrl) return;
+  const via = readyAsrs(asrs)[0];
+  if (!targets.length || !via) return;
   try {
-    const res = await fetch(`${backendUrl}/convert`, {
+    const res = await fetch(`${via.url}/convert`, {
       method:  'POST',
       headers: { 'Content-Type': 'application/json' },
       body:    JSON.stringify({ texts: targets.map((tk) => tk.rawText), script }),
@@ -650,21 +831,28 @@ generateBtn.addEventListener('animationend', (e) => {
 generateBtn.addEventListener('click', () => {
   hideMsg();
   if (!audioFileData)                         { showMsg(t('err-no-audio'));       return; }
-  if (!backendOnline)                         { showMsg(t('err-backend-offline')); return; }
+  const targets = readyAsrs();
+  if (!targets.length)                        { showMsg(t('err-backend-offline')); return; }
+  const skipped = selectedAsrs().filter((a) => !a.online);
+  if (skipped.length) showMsg(t('err-some-offline', { names: skipped.map(asrLabel).join(', ') }), 'info');
 
-  const task = {
-    id:               nextTaskId++,
-    seq:              nextSeq++,
-    audioFileData:    audioFileData,
-    language:         languageSelect.value,
-    status:           'waiting',
-    text:             '',
-    detectedLanguage: null,
-    errorMsg:         null,
-  };
-
-  taskQueue.push(task);
-  renderTaskCard(task);
+  // one task per ticked server, so the same file can be compared across them
+  for (const asr of targets) {
+    const task = {
+      id:               nextTaskId++,
+      seq:              nextSeq++,
+      audioFileData:    audioFileData,
+      language:         languageSelect.value,
+      asrId:            asr.id,
+      asrName:          asrLabel(asr),
+      status:           'waiting',
+      text:             '',
+      detectedLanguage: null,
+      errorMsg:         null,
+    };
+    taskQueue.push(task);
+    renderTaskCard(task);
+  }
   updateBadge();
   // The file is now in the queue; clear step 1 so the next file can be picked right away
   clearAudioFile();
@@ -688,8 +876,12 @@ async function processQueue() {
   statusBar.classList.add('generating');
   setStatus('generating');
 
+  // the server this task was queued for (if it was removed meanwhile, any server that is up)
+  const asr = asrById(task.asrId) || readyAsrs(asrs)[0] || null;
   try {
-    const res = await fetch(`${backendUrl}/transcribe`, {
+    if (!asr) throw new Error(t('err-backend-offline'));
+    task.asrName = asrLabel(asr);
+    const res = await fetch(`${asr.url}/transcribe`, {
       method:  'POST',
       headers: { 'Content-Type': 'application/json' },
       signal:  currentAbortController.signal,
@@ -933,6 +1125,7 @@ function buildCardHTML(task) {
         <svg class="ts-ring" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14"/></svg>
       </span>
       <span class="task-filename">${escapeHtml(task.audioFileData.name)}</span>
+      ${asrs.length > 1 && task.asrName ? `<span class="task-asr-tag" title="${escapeHtml(task.asrName)}">${escapeHtml(task.asrName)}</span>` : ''}
       <span class="task-lang-tag">${escapeHtml(langTag)}</span>
       ${task.status === 'generating'
         ? `<span class="task-elapsed" id="elapsed-${task.id}">0:00</span>`
@@ -1076,6 +1269,8 @@ function saveState() {
     seq:           t.seq,
     audioFileData:    t.audioFileData,
     language:         t.language,
+    asrId:            t.asrId,
+    asrName:          t.asrName,
     status:           t.status === 'generating' ? 'waiting' : t.status,
     text:             t.text,
     rawText:          t.rawText,
@@ -1092,6 +1287,9 @@ function saveState() {
     nextTaskId:      nextTaskId,
     nextSeq:         nextSeq,
     panelMode:       panelMode,
+    asrs:            asrs.map(({ id, name, url }) => ({ id, name, url })),
+    selectedAsrIds:  selectedAsrIds,
+    nextAsrId:       nextAsrId,
   }).catch((err) => console.error('[saveState] chrome.storage.local.set failed:', err));
 }
 
@@ -1195,11 +1393,22 @@ panelModeBtn?.addEventListener('click', () => togglePanelMode());
 async function init() {
   const stored = await chrome.storage.local.get([
     'lang', 'audioFileData', 'asrLang',
-    'taskQueue', 'nextTaskId', 'nextSeq', 'panelMode', 'backendUrl',
+    'taskQueue', 'nextTaskId', 'nextSeq', 'panelMode', 'backendUrl', 'asrs', 'selectedAsrIds', 'nextAsrId',
   ]).catch(() => ({}));
 
-  backendUrl = normalizeUrl(stored.backendUrl);
-  serverUrlInput.value = backendUrl;
+  // ASR servers. Older versions had a single backendUrl: it becomes the first server.
+  asrs = (Array.isArray(stored.asrs) ? stored.asrs : [])
+    .filter((a) => a && normalizeUrl(a.url))
+    .map((a) => makeAsr({ id: Number(a.id), name: typeof a.name === 'string' ? a.name : '', url: normalizeUrl(a.url) }));
+  if (!asrs.length) {
+    const legacy = normalizeUrl(stored.backendUrl);
+    if (legacy) asrs = [makeAsr({ url: legacy })];
+  }
+  nextAsrId = asrs.reduce((m, a) => Math.max(m, a.id), 0) + 1;
+  selectedAsrIds = Array.isArray(stored.selectedAsrIds) ? stored.selectedAsrIds.map(Number) : [];
+  normalizeSelection();
+  renderAsrRows();
+  renderAsrPill();
 
   if (stored.lang && TRANSLATIONS[stored.lang]) {
     currentLang = stored.lang;
@@ -1230,7 +1439,8 @@ async function init() {
   if (stored.taskQueue && stored.taskQueue.length > 0) {
     nextTaskId = stored.nextTaskId || 1;
     nextSeq    = stored.nextSeq    || 1;
-    taskQueue  = stored.taskQueue;
+    // tasks saved by older versions have no server: they belong to the first one
+    taskQueue  = stored.taskQueue.map((tk) => ({ asrId: asrs[0]?.id, asrName: asrs[0] ? asrLabel(asrs[0]) : '', ...tk }));
     renumberTasks();  // close any gaps saved by an earlier session
     queueEmpty.style.display = 'none';
     taskQueue.forEach((task) => renderTaskCard(task));
@@ -1244,7 +1454,7 @@ async function init() {
   await checkBackend();
   startPolling();
   updateGenerateBtn();
-  if (!backendUrl) serverGearBtn.click();  // first run: ask for the server address
+  if (!asrs.length) serverGearBtn.click();  // first run: ask for the server address
   reconvertTranscripts();
   checkForExtensionUpdate();
   initDragAndDrop();
